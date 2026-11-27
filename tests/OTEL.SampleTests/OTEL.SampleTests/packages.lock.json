@@ -2,6 +2,12 @@
   "version": 2,
   "dependencies": {
     "net10.0": {
+      "Meziantou.Polyfill": {
+        "type": "Direct",
+        "requested": "[1.0.173, )",
+        "resolved": "1.0.173",
+        "contentHash": "u0ZEDKlpNT8pgQ6kk0I49Tf/qRs6GPWd3JJHgVzQp1sRVRmEaahcrVfcgIIkZrzkyHAv24jijrfzrzYI1rfy6Q=="
+      },
       "NewStyleCop.Analyzers": {
         "type": "Direct",
         "requested": "[1.2.1, )",
