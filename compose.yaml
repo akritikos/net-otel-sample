@@ -9,6 +9,7 @@ services:
       args:
         PUBLISHED_PROJECT: OTEL.WebSample
         RUNTIME_BASE: web
+        DOTNET_VERSION: "11.0"
         PYROSCOPE_VERSION: 0.14.3
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
