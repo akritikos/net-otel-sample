@@ -28,6 +28,7 @@
     <Project Path="src/OTEL.WebSample/OTEL.WebSample.csproj" />
     <Project Path="src/AspNetCore.WeatherSample/AspNetCore.WeatherSample.csproj" />
     <Project Path="src/OTEL.WeatherLookup/OTEL.WeatherLookup.csproj" />
+    <Project Path="src/OTEL.WeatherEnrichment/OTEL.WeatherEnrichment.csproj" />
     <Project Path="src/OTEL.WeatherWorker/OTEL.WeatherWorker.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -35,6 +36,7 @@
     <File Path="tests\WeatherTestHost.cs" />
     <Project Path="tests/OTEL.SampleTests/OTEL.SampleTests/OTEL.SampleTests.csproj" />
     <Project Path="tests/OTEL.WeatherLookup.Tests/OTEL.WeatherLookup.Tests.csproj" />
+    <Project Path="tests/OTEL.WeatherEnrichment.Tests/OTEL.WeatherEnrichment.Tests.csproj" />
     <Project Path="tests/OTEL.WeatherWorker.Tests/OTEL.WeatherWorker.Tests.csproj" />
   </Folder>
 </Solution>

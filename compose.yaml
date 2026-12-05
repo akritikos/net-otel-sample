@@ -48,6 +48,26 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
       OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
 
+  weather-enrichment:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      additional_contexts: *after-otel-sample
+      args:
+        PUBLISHED_PROJECT: OTEL.WeatherEnrichment
+        RUNTIME_BASE: web
+        DOTNET_VERSION: "11.0"
+    depends_on:
+      weather-lookup:
+        condition: service_started
+      weather-worker:
+        condition: service_started
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
+      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
+      Services__Lookup: http://weather-lookup:8080
+      Services__Worker: http://weather-worker:8080
+
   weather-worker:
     build:
       context: .
