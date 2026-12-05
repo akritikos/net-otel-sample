@@ -22,6 +22,11 @@ public static class EnrichmentHost
       ApplicationName = typeof(EnrichmentHost).Assembly.GetName().Name,
     });
     builder.AddWeatherSample();
+    builder.Services.AddOptions<AdviceModelOptions>()
+      .BindConfiguration(AdviceModelOptions.Section)
+      .Validate(AdviceModelOptions.IsValid, AdviceModelOptions.Requirement)
+      .ValidateOnStart();
+    builder.Services.AddSingleton<AdviceModel>();
     builder.AddWeatherClient("Lookup", "http://localhost:5181");
     builder.AddWeatherClient("Worker", "http://localhost:5183");
     configure?.Invoke(builder);

@@ -8,15 +8,14 @@ using Kritikos.OTEL.TestSupport;
 using Kritikos.OTEL.WeatherEnrichment;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 public class EnrichmentEndpointsTests
 {
   [Test]
-  [Arguments(5, "Wear a warm coat.")]
-  [Arguments(10, "Enjoy the outdoors.")]
-  public async Task EnrichAsync_Observation_AddsAdviceAndSubmitsOneJob(int temperature, string advice)
+  public async Task EnrichAsync_Observation_AddsModelAdviceAndSubmitsOneJob()
   {
-    using var handler = new ForecastHandler(temperature);
+    using var handler = new ForecastHandler(20, "Stormy");
     await using var host = await WeatherTestHost.StartAsync(
       EnrichmentHost.Build(WeatherTestHost.Arguments, builder =>
       {
@@ -30,9 +29,9 @@ public class EnrichmentEndpointsTests
       "api/v1/enrichments/?city=London",
       WeatherJsonContext.Default.WeatherForecast);
 
-    await Assert.That(forecast?.Recommendation).IsEqualTo(advice);
+    await Assert.That(forecast?.Recommendation).IsEqualTo(AdviceModel.Umbrella);
     await Assert.That(handler.Submissions).IsEqualTo(1);
-    await Assert.That(handler.SubmittedForecast?.Recommendation).IsEqualTo(advice);
+    await Assert.That(handler.SubmittedForecast?.Recommendation).IsEqualTo(AdviceModel.Umbrella);
   }
 
   [Test]
@@ -100,7 +99,20 @@ public class EnrichmentEndpointsTests
     await Assert.That(handler.Lookups).IsEqualTo(0);
   }
 
-  private sealed class ForecastHandler(int temperature) : HttpMessageHandler
+  [Test]
+  [Arguments(0)]
+  [Arguments(1_000_001)]
+  public async Task StartAsync_ScenariosOutOfRange_ThrowsOptionsValidationException(int scenarios)
+  {
+    string[] arguments = [.. WeatherTestHost.Arguments, $"--AdviceModel:Scenarios={scenarios}"];
+
+    await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+    {
+      await using var host = await WeatherTestHost.StartAsync(EnrichmentHost.Build(arguments, WeatherTestHost.Configure));
+    });
+  }
+
+  private sealed class ForecastHandler(int temperature, string condition = "Cloudy") : HttpMessageHandler
   {
     internal bool LookupFails { get; init; }
 
@@ -135,7 +147,7 @@ public class EnrichmentEndpointsTests
         return new HttpResponseMessage(LookupFails ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK)
         {
           Content = JsonContent.Create(
-            new WeatherForecast("London", new DateOnly(2026, 12, 3), temperature, "Cloudy"),
+            new WeatherForecast("London", new DateOnly(2026, 12, 3), temperature, condition),
             WeatherJsonContext.Default.WeatherForecast),
         };
       }

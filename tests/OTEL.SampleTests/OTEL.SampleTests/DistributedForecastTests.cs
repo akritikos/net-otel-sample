@@ -21,7 +21,8 @@ using OpenTelemetry.Trace;
 [NotInParallel]
 public class DistributedForecastTests
 {
-  private static readonly string[] Advice = ["Wear a warm coat.", "Enjoy the outdoors."];
+  private static readonly string[] Advice =
+    ["Wear a warm coat.", "Take an umbrella.", "Stay in the shade.", "Enjoy the outdoors."];
 
   [Test]
   [Arguments("/weatherforecast/New%20York", "New York")]
@@ -79,6 +80,7 @@ public class DistributedForecastTests
     var enriched = trace.Single(span => span.OperationName == "EnrichForecast");
     var observation = trace.Single(span => span.OperationName == "LookupWeather");
     var computed = trace.Single(span => span.OperationName == "ComputeForecast");
+    var scored = trace.Single(span => span.OperationName == "ScoreAdvice");
     var servers = trace.Where(span => span.Kind == ActivityKind.Server).ToArray();
     var clients = trace.Where(span => span.Kind == ActivityKind.Client).ToArray();
 
@@ -90,7 +92,7 @@ public class DistributedForecastTests
       await Assert.That(server.GetTagItem("pyroscope.profile.id")).IsEqualTo(server.SpanId.ToString());
     }
 
-    foreach (var profiled in new[] { consumer, computed })
+    foreach (var profiled in new[] { consumer, computed, scored })
     {
       await Assert.That(profiled.GetTagItem("pyroscope.profile.id")).IsEqualTo(profiled.SpanId.ToString());
     }
@@ -98,6 +100,7 @@ public class DistributedForecastTests
     await Assert.That(consumer.TraceId).IsEqualTo(root.TraceId);
     await Assert.That(consumer.ParentSpanId).IsEqualTo(producer.SpanId);
     await Assert.That(computed.ParentSpanId).IsEqualTo(observation.SpanId);
+    await Assert.That(scored.ParentSpanId).IsEqualTo(enriched.SpanId);
     await Assert.That(enriched.ParentSpanId).IsEqualTo(
       servers.Single(span => span.GetTagItem("http.route")?.ToString() == "/api/v1/enrichments/").SpanId);
     await Assert.That(observation.ParentSpanId).IsEqualTo(

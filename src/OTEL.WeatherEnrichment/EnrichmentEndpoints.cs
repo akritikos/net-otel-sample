@@ -23,6 +23,7 @@ internal static partial class EnrichmentEndpoints
   private static async Task<Results<Ok<WeatherForecast>, ProblemHttpResult>> EnrichAsync(
     string city,
     IHttpClientFactory clients,
+    AdviceModel advice,
     ILoggerFactory loggerFactory,
     CancellationToken cancellationToken)
   {
@@ -40,10 +41,7 @@ internal static partial class EnrichmentEndpoints
         new Uri($"api/v1/lookups/?city={Uri.EscapeDataString(city)}", UriKind.Relative),
         WeatherJsonContext.Default.WeatherForecast,
         cancellationToken) ?? throw new InvalidDataException("Lookup returned no forecast.");
-      var enriched = forecast with
-      {
-        Recommendation = forecast.TemperatureC < 10 ? "Wear a warm coat." : "Enjoy the outdoors.",
-      };
+      var enriched = forecast with { Recommendation = ScoreAdvice(advice, forecast, cancellationToken) };
 
       using var worker = clients.CreateClient("Worker");
       using var response = await worker.PostAsJsonAsync(
@@ -61,6 +59,14 @@ internal static partial class EnrichmentEndpoints
       activity?.AddException(exception);
       throw;
     }
+  }
+
+  /// <summary>Runs the advice model in a span of its own, so that span's profile shows only the model.</summary>
+  private static string ScoreAdvice(AdviceModel advice, WeatherForecast forecast, CancellationToken cancellationToken)
+  {
+    using var activity = Telemetry.Source.StartProfiledActivity("ScoreAdvice");
+    activity?.SetTag("kritikos.advice.scenarios", advice.Scenarios);
+    return advice.Advise(forecast, cancellationToken);
   }
 
   /// <summary>Logs the enriched forecast in the current request trace.</summary>
