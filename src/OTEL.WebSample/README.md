@@ -17,6 +17,8 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT` to your existing collector's gRPC endpoint in 
 
 Alternatively, `docker compose up --build` runs the four services and the existing traffic generator, which exercises the distributed paths automatically. The three downstream images build after `otel-sample`, so building any of them also builds `otel-sample`; `compose.yaml` explains why. Compose uses internal port 8080; no host ports are published. To exercise it manually from a host, add a local Compose override publishing the entry service's port.
 
+Under Compose, every .NET service also loads the [Pyroscope .NET profiler][pyroscope-dotnet], which the one-shot `pyroscope-dotnet` service downloads and checks. Each service sends CPU, exception, allocation and lock-contention profiles to `http://host.docker.internal:4040` with its OpenTelemetry `service.name`, such as `Kritikos.OTEL.WeatherLookup`, as the Pyroscope application name, so profiles and traces share a service identity. Compose sets these values in its `x-otel-pyroscope` anchor.
+
 ## Capabilities
 
 ```mermaid
@@ -61,3 +63,5 @@ Service graph generation is backend-specific: enable its span-derived service gr
 
 > [!NOTE]
 > The isolated regression tests exercise real loopback HTTP calls, verify span parentage, host resource identities, and exported worker log correlation without contacting a collector. Seeing the graph in your own backend still requires verifying its ingestion and service graph configuration.
+
+[pyroscope-dotnet]: https://grafana.com/docs/pyroscope/latest/configure-client/language-sdks/dotnet/

@@ -14,6 +14,28 @@ x-otel-host-env: &otel-host-env
   OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://host.docker.internal:4317
   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://host.docker.internal:4317
 
+# Loads the profiler that pyroscope-dotnet installs. Services merging this mount that volume at /pyroscope, depend on
+# *pyroscope-installed and set PYROSCOPE_APPLICATION_NAME to their OpenTelemetry service.name; unnamed, the profiler
+# reports as dotnetspy.<random> after each restart. The default log directory is not writable by the non-root user.
+x-otel-pyroscope: &otel-pyroscope
+  CORECLR_ENABLE_PROFILING: "1"
+  CORECLR_PROFILER: "{BD1A650D-AC5D-4896-B64F-D6FA25D6B26A}"
+  CORECLR_PROFILER_PATH: /pyroscope/Pyroscope.Profiler.Native.so
+  LD_PRELOAD: /pyroscope/Pyroscope.Linux.ApiWrapper.x64.so
+  LD_LIBRARY_PATH: /pyroscope
+  PYROSCOPE_SERVER_ADDRESS: http://host.docker.internal:4040
+  PYROSCOPE_PROFILING_ENABLED: "1"
+  PYROSCOPE_PROFILING_CPU_ENABLED: "1"
+  PYROSCOPE_PROFILING_EXCEPTION_ENABLED: "1"
+  PYROSCOPE_PROFILING_ALLOCATION_ENABLED: "1"
+  PYROSCOPE_PROFILING_LOCK_ENABLED: "1"
+  PYROSCOPE_PROFILING_LOG_DIR: /tmp/pyroscope
+  PYROSCOPE_LOG_LEVEL: warn
+
+x-pyroscope-installed: &pyroscope-installed
+  pyroscope-dotnet:
+    condition: service_completed_successfully
+
 name: otel-sample
 
 services:
@@ -26,25 +48,15 @@ services:
         PUBLISHED_PROJECT: OTEL.WebSample
         RUNTIME_BASE: web
         DOTNET_VERSION: "11.0"
-        PYROSCOPE_VERSION: 0.14.3
     depends_on:
+      <<: *pyroscope-installed
       weather-enrichment:
         condition: service_started
+    volumes:
+      - pyroscope-dotnet:/pyroscope:ro
     environment:
-      <<: *otel-host-env
-      CORECLR_ENABLE_PROFILING: "1"
-      CORECLR_PROFILER: "{BD1A650D-AC5D-4896-B64F-D6FA25D6B26A}"
-      CORECLR_PROFILER_PATH: /usr/lib/Pyroscope.Profiler.Native.so
-      LD_PRELOAD: /usr/lib/Pyroscope.Linux.ApiWrapper.x64.so
-      LD_LIBRARY_PATH: /usr/lib
-      PYROSCOPE_SERVER_ADDRESS: http://host.docker.internal:9999
-      PYROSCOPE_PROFILING_ENABLED: "1"
-      PYROSCOPE_PROFILING_CPU_ENABLED: "1"
-      PYROSCOPE_PROFILING_EXCEPTION_ENABLED: "1"
-      PYROSCOPE_PROFILING_ALLOCATION_ENABLED: "1"
-      PYROSCOPE_PROFILING_LOCK_ENABLED: "1"
-      PYROSCOPE_LOG_LEVEL: warn
-      PYROSCOPE_APPLICATION_NAME: weather-api
+      <<: [ *otel-host-env, *otel-pyroscope ]
+      PYROSCOPE_APPLICATION_NAME: Kritikos.OTEL.WebSample
       Services__Enrichment: http://weather-enrichment:8080
 
   weather-lookup:
@@ -56,8 +68,12 @@ services:
         PUBLISHED_PROJECT: OTEL.WeatherLookup
         RUNTIME_BASE: web
         DOTNET_VERSION: "11.0"
+    depends_on: *pyroscope-installed
+    volumes:
+      - pyroscope-dotnet:/pyroscope:ro
     environment:
-      <<: *otel-host-env
+      <<: [ *otel-host-env, *otel-pyroscope ]
+      PYROSCOPE_APPLICATION_NAME: Kritikos.OTEL.WeatherLookup
 
   weather-enrichment:
     build:
@@ -69,12 +85,16 @@ services:
         RUNTIME_BASE: web
         DOTNET_VERSION: "11.0"
     depends_on:
+      <<: *pyroscope-installed
       weather-lookup:
         condition: service_started
       weather-worker:
         condition: service_started
+    volumes:
+      - pyroscope-dotnet:/pyroscope:ro
     environment:
-      <<: *otel-host-env
+      <<: [ *otel-host-env, *otel-pyroscope ]
+      PYROSCOPE_APPLICATION_NAME: Kritikos.OTEL.WeatherEnrichment
       Services__Lookup: http://weather-lookup:8080
       Services__Worker: http://weather-worker:8080
 
@@ -87,8 +107,12 @@ services:
         PUBLISHED_PROJECT: OTEL.WeatherWorker
         RUNTIME_BASE: web
         DOTNET_VERSION: "11.0"
+    depends_on: *pyroscope-installed
+    volumes:
+      - pyroscope-dotnet:/pyroscope:ro
     environment:
-      <<: *otel-host-env
+      <<: [ *otel-host-env, *otel-pyroscope ]
+      PYROSCOPE_APPLICATION_NAME: Kritikos.OTEL.WeatherWorker
 
   generator:
     container_name: otel-generator
@@ -98,3 +122,14 @@ services:
     restart: no
     environment:
       API_URL: http://otel-sample:8080
+
+  # The .NET images do not ship the Pyroscope profiler; this one-shot service installs the pinned musl build.
+  pyroscope-dotnet:
+    image: alpine:3.24
+    restart: no
+    volumes:
+      - pyroscope-dotnet:/pyroscope
+    command: [ "sh", "-c", "wget -qO /tmp/pyroscope.tar.gz https://github.com/grafana/pyroscope-dotnet/releases/download/pyroscope-1.6.1/pyroscope.1.6.1-musl-x86_64.tar.gz && echo 'ce86add3ef806b57b3d933474bacab5f2c9116b289b8e0fdc582992084cbbc9b  /tmp/pyroscope.tar.gz' | sha256sum -c - && tar xzf /tmp/pyroscope.tar.gz -C /pyroscope" ]
+
+volumes:
+  pyroscope-dotnet:
