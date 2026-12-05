@@ -11,6 +11,7 @@ using Kritikos.OTEL.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 public class ForecastWorkerTests
 {
@@ -46,7 +47,10 @@ public class ForecastWorkerTests
     queue.TryEnqueue(new WeatherForecast("London", new DateOnly(2026, 12, 3), 18, "Cloudy"), producerContext);
     producer.Dispose();
 
-    using var worker = new ForecastWorker(queue, NullLogger<ForecastWorker>.Instance);
+    using var worker = new ForecastWorker(
+      queue,
+      new NotificationRenderer(Options.Create(new NotificationOptions { Subscribers = 10 })),
+      NullLogger<ForecastWorker>.Instance);
     await worker.StartAsync(CancellationToken.None);
     try
     {
@@ -55,12 +59,26 @@ public class ForecastWorkerTests
       await Assert.That(consumer.TraceId).IsEqualTo(producerContext.TraceId);
       await Assert.That(consumer.ParentSpanId).IsEqualTo(producerContext.SpanId);
       await Assert.That(consumer.Kind).IsEqualTo(ActivityKind.Consumer);
+      await Assert.That(consumer.GetTagItem("kritikos.notification.subscribers")).IsEqualTo(10);
       await Assert.That(stopped.Count).IsEqualTo(2);
     }
     finally
     {
       await worker.StopAsync(CancellationToken.None);
     }
+  }
+
+  [Test]
+  [Arguments(0)]
+  [Arguments(1_000_001)]
+  public async Task StartAsync_SubscribersOutOfRange_ThrowsOptionsValidationException(int subscribers)
+  {
+    string[] arguments = [.. WeatherTestHost.Arguments, $"--Notifications:Subscribers={subscribers}"];
+
+    await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+    {
+      await using var host = await WeatherTestHost.StartAsync(WorkerHost.Build(arguments, WeatherTestHost.Configure));
+    });
   }
 
   [Test]

@@ -22,6 +22,11 @@ public static class WorkerHost
       ApplicationName = typeof(WorkerHost).Assembly.GetName().Name,
     });
     builder.AddWeatherSample();
+    builder.Services.AddOptions<NotificationOptions>()
+      .BindConfiguration(NotificationOptions.Section)
+      .Validate(NotificationOptions.IsValid, NotificationOptions.Requirement)
+      .ValidateOnStart();
+    builder.Services.AddSingleton<NotificationRenderer>();
     builder.Services.AddSingleton<ForecastQueue>();
     builder.Services.AddHostedService<ForecastWorker>();
     configure?.Invoke(builder);

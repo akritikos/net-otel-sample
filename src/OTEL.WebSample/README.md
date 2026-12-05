@@ -61,7 +61,7 @@ Service graph generation is backend-specific: enable its span-derived service gr
 ## Caveats
 
 > [!WARNING]
-> The notification queue is in memory. An accepted job is not a durable delivery guarantee; queued jobs are lost on restart or shutdown, and notifications only simulate work by emitting a log. The public, anonymous sample endpoints are not a production deployment configuration.
+> The notification queue is in memory. An accepted job is not a durable delivery guarantee; queued jobs are lost on restart or shutdown, and notifications are only rendered, never sent. The public, anonymous sample endpoints are not a production deployment configuration.
 
 > [!NOTE]
 > The isolated regression tests exercise real loopback HTTP calls, verify span parentage, host resource identities, and exported worker log correlation without contacting a collector. Seeing the graph in your own backend still requires verifying its ingestion and service graph configuration.
