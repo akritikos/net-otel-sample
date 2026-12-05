@@ -1,3 +1,10 @@
+# docker/Dockerfile's publish stage restores into a shared NuGet cache mount without a lock, so parallel image builds
+# collide while downloading the linux-musl runtime packs. Naming otel-sample's image as a build context, which the
+# Dockerfile never reads, makes the other .NET images build after otel-sample has filled the cache.
+
+x-after-otel-sample: &after-otel-sample
+  after-otel-sample: service:otel-sample
+
 name: otel-sample
 
 services:
@@ -27,6 +34,19 @@ services:
       PYROSCOPE_PROFILING_LOCK_ENABLED: "1"
       PYROSCOPE_LOG_LEVEL: warn
       PYROSCOPE_APPLICATION_NAME: weather-api
+
+  weather-lookup:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      additional_contexts: *after-otel-sample
+      args:
+        PUBLISHED_PROJECT: OTEL.WeatherLookup
+        RUNTIME_BASE: web
+        DOTNET_VERSION: "11.0"
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
+      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
 
   generator:
     container_name: otel-generator

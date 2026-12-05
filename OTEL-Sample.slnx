@@ -27,9 +27,12 @@
     <File Path="src\Directory.Build.targets" />
     <Project Path="src/OTEL.WebSample/OTEL.WebSample.csproj" />
     <Project Path="src/AspNetCore.WeatherSample/AspNetCore.WeatherSample.csproj" />
+    <Project Path="src/OTEL.WeatherLookup/OTEL.WeatherLookup.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <File Path="tests\Directory.Build.props" />
+    <File Path="tests\WeatherTestHost.cs" />
     <Project Path="tests/OTEL.SampleTests/OTEL.SampleTests/OTEL.SampleTests.csproj" />
+    <Project Path="tests/OTEL.WeatherLookup.Tests/OTEL.WeatherLookup.Tests.csproj" />
   </Folder>
 </Solution>
