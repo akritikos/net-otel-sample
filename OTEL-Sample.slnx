@@ -26,6 +26,7 @@
     <File Path="src\Directory.Build.props" />
     <File Path="src\Directory.Build.targets" />
     <Project Path="src/OTEL.WebSample/OTEL.WebSample.csproj" />
+    <Project Path="src/AspNetCore.WeatherSample/AspNetCore.WeatherSample.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <File Path="tests\Directory.Build.props" />
