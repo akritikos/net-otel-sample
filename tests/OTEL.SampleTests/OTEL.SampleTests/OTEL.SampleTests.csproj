@@ -2,10 +2,17 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="TUnit"/>
+    <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
+    <ProjectReference Include="..\..\..\src\OTEL.WebSample\OTEL.WebSample.csproj" />
+    <ProjectReference Include="..\..\..\src\OTEL.WeatherLookup\OTEL.WeatherLookup.csproj" />
+    <ProjectReference Include="..\..\..\src\OTEL.WeatherEnrichment\OTEL.WeatherEnrichment.csproj" />
+    <ProjectReference Include="..\..\..\src\OTEL.WeatherWorker\OTEL.WeatherWorker.csproj" />
+    <Compile Include="..\..\WeatherTestHost.cs" Link="WeatherTestHost.cs" />
   </ItemGroup>
 
 </Project>

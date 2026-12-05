@@ -18,6 +18,9 @@ services:
         RUNTIME_BASE: web
         DOTNET_VERSION: "11.0"
         PYROSCOPE_VERSION: 0.14.3
+    depends_on:
+      weather-enrichment:
+        condition: service_started
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
       OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
@@ -34,6 +37,7 @@ services:
       PYROSCOPE_PROFILING_LOCK_ENABLED: "1"
       PYROSCOPE_LOG_LEVEL: warn
       PYROSCOPE_APPLICATION_NAME: weather-api
+      Services__Enrichment: http://weather-enrichment:8080
 
   weather-lookup:
     build:
