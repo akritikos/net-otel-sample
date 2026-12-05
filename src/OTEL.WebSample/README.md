@@ -37,7 +37,7 @@ flowchart LR
 | Key | Default / purpose |
 | --- | --- |
 | `Services__Enrichment` | `http://localhost:5182`; Compose sets `http://weather-enrichment:8080` |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional existing collector endpoint; Compose defaults to `http://host.docker.internal:4317` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional existing collector endpoint; Compose sets `http://host.docker.internal:4317` |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` by default |
 | `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | Standard SDK sampling configuration; default parent-based always-on |
 

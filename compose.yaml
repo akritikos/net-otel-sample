@@ -5,6 +5,15 @@
 x-after-otel-sample: &after-otel-sample
   after-otel-sample: service:otel-sample
 
+# Literal values on purpose: Compose interpolation prefers the calling shell's environment over .env, and a shell that
+# exports OTEL_EXPORTER_OTLP_* for host-run apps points them at a loopback collector that containers cannot reach.
+x-otel-host-env: &otel-host-env
+  OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://host.docker.internal:4317
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://host.docker.internal:4317
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://host.docker.internal:4317
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://host.docker.internal:4317
+
 name: otel-sample
 
 services:
@@ -22,8 +31,7 @@ services:
       weather-enrichment:
         condition: service_started
     environment:
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
-      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
+      <<: *otel-host-env
       CORECLR_ENABLE_PROFILING: "1"
       CORECLR_PROFILER: "{BD1A650D-AC5D-4896-B64F-D6FA25D6B26A}"
       CORECLR_PROFILER_PATH: /usr/lib/Pyroscope.Profiler.Native.so
@@ -49,8 +57,7 @@ services:
         RUNTIME_BASE: web
         DOTNET_VERSION: "11.0"
     environment:
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
-      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
+      <<: *otel-host-env
 
   weather-enrichment:
     build:
@@ -67,8 +74,7 @@ services:
       weather-worker:
         condition: service_started
     environment:
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
-      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
+      <<: *otel-host-env
       Services__Lookup: http://weather-lookup:8080
       Services__Worker: http://weather-worker:8080
 
@@ -82,8 +88,7 @@ services:
         RUNTIME_BASE: web
         DOTNET_VERSION: "11.0"
     environment:
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
-      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
+      <<: *otel-host-env
 
   generator:
     container_name: otel-generator
