@@ -21,6 +21,8 @@ using OpenTelemetry.Trace;
 [NotInParallel]
 public class DistributedForecastTests
 {
+  private static readonly string[] Advice = ["Wear a warm coat.", "Enjoy the outdoors."];
+
   [Test]
   [Arguments("/weatherforecast/New%20York", "New York")]
   [Arguments("/api/v1/weatherforecasts/London", "London")]
@@ -63,11 +65,11 @@ public class DistributedForecastTests
     {
       await Assert.That(body.RootElement.GetProperty("chain").GetBoolean()).IsTrue();
       using var forecast = JsonDocument.Parse(body.RootElement.GetProperty("result").GetString() ?? string.Empty);
-      await Assert.That(forecast.RootElement.GetProperty("recommendation").GetString()).IsEqualTo("Enjoy the outdoors.");
+      await Assert.That(Advice.Contains(forecast.RootElement.GetProperty("recommendation").GetString())).IsTrue();
     }
     else
     {
-      await Assert.That(body.RootElement.GetProperty("recommendation").GetString()).IsEqualTo("Enjoy the outdoors.");
+      await Assert.That(Advice.Contains(body.RootElement.GetProperty("recommendation").GetString())).IsTrue();
     }
 
     var consumer = await spans.Processed.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -76,6 +78,7 @@ public class DistributedForecastTests
     var producer = trace.Single(span => span.OperationName == "QueueForecast");
     var enriched = trace.Single(span => span.OperationName == "EnrichForecast");
     var observation = trace.Single(span => span.OperationName == "LookupWeather");
+    var computed = trace.Single(span => span.OperationName == "ComputeForecast");
     var servers = trace.Where(span => span.Kind == ActivityKind.Server).ToArray();
     var clients = trace.Where(span => span.Kind == ActivityKind.Client).ToArray();
 
@@ -87,9 +90,14 @@ public class DistributedForecastTests
       await Assert.That(server.GetTagItem("pyroscope.profile.id")).IsEqualTo(server.SpanId.ToString());
     }
 
-    await Assert.That(consumer.GetTagItem("pyroscope.profile.id")).IsEqualTo(consumer.SpanId.ToString());
+    foreach (var profiled in new[] { consumer, computed })
+    {
+      await Assert.That(profiled.GetTagItem("pyroscope.profile.id")).IsEqualTo(profiled.SpanId.ToString());
+    }
+
     await Assert.That(consumer.TraceId).IsEqualTo(root.TraceId);
     await Assert.That(consumer.ParentSpanId).IsEqualTo(producer.SpanId);
+    await Assert.That(computed.ParentSpanId).IsEqualTo(observation.SpanId);
     await Assert.That(enriched.ParentSpanId).IsEqualTo(
       servers.Single(span => span.GetTagItem("http.route")?.ToString() == "/api/v1/enrichments/").SpanId);
     await Assert.That(observation.ParentSpanId).IsEqualTo(

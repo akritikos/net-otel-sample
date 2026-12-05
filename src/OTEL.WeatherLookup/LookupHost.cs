@@ -22,6 +22,11 @@ public static class LookupHost
       ApplicationName = typeof(LookupHost).Assembly.GetName().Name,
     });
     builder.AddWeatherSample();
+    builder.Services.AddOptions<ForecastModelOptions>()
+      .BindConfiguration(ForecastModelOptions.Section)
+      .Validate(ForecastModelOptions.IsValid, ForecastModelOptions.Requirement)
+      .ValidateOnStart();
+    builder.Services.AddSingleton<ForecastModel>();
     configure?.Invoke(builder);
     var app = builder.Build();
     app.UseWeatherSample();

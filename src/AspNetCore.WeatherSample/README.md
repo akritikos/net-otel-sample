@@ -10,6 +10,8 @@ Host-internal .NET 11 support for the [weather tracing demonstration](../OTEL.We
 - An optional `OTEL_EXPORTER_OTLP_ENDPOINT` enables one all-signal OTLP exporter; protocol defaults to gRPC. No console exporter or sampler override is added.
 - `AddWeatherClient()` configures named downstream clients with a 10-second timeout and no retries.
 - `UseWeatherSample()` adds Problem Details error handling, untraced health checks, and Development-only OpenAPI.
+- `StartProfiledActivity()` starts a span for CPU-bound work with the current span's context as an explicit parent. The span stays nested in the trace but has no parent `Activity`, so Pyroscope's span processor gives it its own `pyroscope.profile.id` and marks the thread that runs the work, even after an `await`. When it ends, the enclosing span's remaining work belongs to no span profile.
+- `SimulationRandom` seeds the simulated weather models from a text key's SHA-256 hash, so a key yields the same numbers in every process.
 - `WeatherForecast` and `WeatherJsonContext` define the shared, source-generated JSON contract; each host owns its own component source.
 
 ## Caveats

@@ -7,10 +7,13 @@ using Kritikos.AspNetCore.WeatherSample;
 using Kritikos.OTEL.TestSupport;
 using Kritikos.OTEL.WeatherLookup;
 
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
 public class LookupEndpointsTests
 {
   [Test]
-  public async Task LookupAsync_ValidCity_ReturnsObservation()
+  public async Task Lookup_ValidCity_ReturnsModelForecast()
   {
     await using var host = await WeatherTestHost.StartAsync(
       LookupHost.Build(WeatherTestHost.Arguments, WeatherTestHost.Configure));
@@ -20,8 +23,11 @@ public class LookupEndpointsTests
       "api/v1/lookups/?city=New%20York",
       WeatherJsonContext.Default.WeatherForecast);
 
+    var expected = host.Application.Services.GetRequiredService<ForecastModel>()
+      .Forecast("New York", forecast?.Date ?? default, CancellationToken.None);
     await Assert.That(forecast?.City).IsEqualTo("New York");
-    await Assert.That(forecast?.Condition).IsEqualTo("Cloudy");
+    await Assert.That(forecast?.TemperatureC).IsEqualTo(expected.TemperatureC);
+    await Assert.That(forecast?.Condition).IsEqualTo(expected.Condition);
   }
 
   [Test]
@@ -29,7 +35,7 @@ public class LookupEndpointsTests
   [Arguments("%20")]
   [Arguments("missing")]
   [Arguments("too-long")]
-  public async Task LookupAsync_InvalidCity_ReturnsProblemDetails(string input)
+  public async Task Lookup_InvalidCity_ReturnsProblemDetails(string input)
   {
     await using var host = await WeatherTestHost.StartAsync(
       LookupHost.Build(WeatherTestHost.Arguments, WeatherTestHost.Configure));
@@ -43,7 +49,7 @@ public class LookupEndpointsTests
   }
 
   [Test]
-  public async Task LookupAsync_MaximumCityLength_ReturnsObservation()
+  public async Task Lookup_MaximumCityLength_ReturnsObservation()
   {
     await using var host = await WeatherTestHost.StartAsync(
       LookupHost.Build(WeatherTestHost.Arguments, WeatherTestHost.Configure));
@@ -55,5 +61,18 @@ public class LookupEndpointsTests
       WeatherJsonContext.Default.WeatherForecast);
 
     await Assert.That(forecast?.City).IsEqualTo(city);
+  }
+
+  [Test]
+  [Arguments(0)]
+  [Arguments(100_001)]
+  public async Task StartAsync_EnsembleMembersOutOfRange_ThrowsOptionsValidationException(int members)
+  {
+    string[] arguments = [.. WeatherTestHost.Arguments, $"--ForecastModel:EnsembleMembers={members}"];
+
+    await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+    {
+      await using var host = await WeatherTestHost.StartAsync(LookupHost.Build(arguments, WeatherTestHost.Configure));
+    });
   }
 }
