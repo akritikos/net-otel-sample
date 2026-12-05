@@ -48,6 +48,19 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
       OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
 
+  weather-worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      additional_contexts: *after-otel-sample
+      args:
+        PUBLISHED_PROJECT: OTEL.WeatherWorker
+        RUNTIME_BASE: web
+        DOTNET_VERSION: "11.0"
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4317}
+      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}
+
   generator:
     container_name: otel-generator
     build:

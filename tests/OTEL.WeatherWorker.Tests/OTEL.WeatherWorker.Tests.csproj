@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <ProjectReference Include="..\..\src\OTEL.WeatherWorker\OTEL.WeatherWorker.csproj" />
+    <Compile Include="..\WeatherTestHost.cs" Link="WeatherTestHost.cs" />
+  </ItemGroup>
+</Project>
