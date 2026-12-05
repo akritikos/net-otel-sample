@@ -1,0 +1,130 @@
+{
+  "title": "OTel Sample 3: Follow a request",
+  "uid": "otel-sample-trace",
+  "description": "A guided walk through one distributed request: its trace across four services, the asynchronous worker span and every log line written for it.",
+  "tags": ["otel-sample", "opentelemetry"],
+  "editable": true,
+  "graphTooltip": 0,
+  "refresh": "",
+  "schemaVersion": 41,
+  "time": { "from": "now-30m", "to": "now" },
+  "timezone": "browser",
+  "links": [
+    {
+      "title": "OTel sample dashboards",
+      "type": "dashboards",
+      "tags": ["otel-sample"],
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true
+    },
+    {
+      "title": "Traces Drilldown",
+      "type": "link",
+      "icon": "external link",
+      "tooltip": "Compare this request with every other request that started in WebSample",
+      "url": "/a/grafana-exploretraces-app/explore?var-ds=${tempo}&var-filters=resource.service.name%7C%3D%7CKritikos.OTEL.WebSample&var-primarySignal=nestedSetParent%3C0&var-metric=duration&actionView=breakdown",
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      { "name": "prometheus", "label": "Metrics", "type": "datasource", "query": "prometheus", "refresh": 1, "regex": "", "current": {} },
+      { "name": "loki", "label": "Logs", "type": "datasource", "query": "loki", "refresh": 1, "regex": "", "current": {} },
+      { "name": "tempo", "label": "Traces", "type": "datasource", "query": "tempo", "refresh": 1, "regex": "", "current": {} },
+      { "name": "pyroscope", "label": "Profiles", "type": "datasource", "query": "grafana-pyroscope-datasource", "refresh": 1, "regex": "", "current": {} },
+      {
+        "name": "trace_id",
+        "label": "Trace ID",
+        "description": "Pick a request in the table, or paste any trace ID.",
+        "type": "textbox",
+        "query": "",
+        "current": { "text": "", "value": "" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Follow one request",
+      "gridPos": { "x": 0, "y": 0, "w": 9, "h": 13 },
+      "options": {
+        "mode": "markdown",
+        "content": "1. **Pick a request** in the table. Each row is a trace that started in WebSample and reached the worker's background consumer. Select its trace ID and choose *Follow this request*.\n1. **Read the waterfall** below. WebSample calls WeatherEnrichment, which calls WeatherLookup and queues a job on WeatherWorker. `QueueForecast` is the producer span; `ProcessForecast`, the consumer, often ends *after* the HTTP response, yet stays in the same trace because the queued job carries the producer span's context.\n1. **Open a span** to read its attributes. Its **Links** menu offers *Related logs* and *Profiles for this span* once the Tempo data source links to Loki and Pyroscope; see `grafana/README.md`. A span profile holds only the CPU samples taken while that span ran, so these short spans, which mostly wait on other services, usually show an empty flame graph.\n1. **Read the logs** at the bottom: every line all four services wrote while serving the request, matched by the `trace_id` OpenTelemetry stamps on each record."
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Requests that reached the worker",
+      "description": "TraceQL: {nestedSetParent<0 && resource.service.name=\"Kritikos.OTEL.WebSample\"} >> {resource.service.name=\"Kritikos.OTEL.WeatherWorker\" && name=\"ProcessForecast\"} keeps traces whose WebSample root span has a ProcessForecast descendant in WeatherWorker.",
+      "gridPos": { "x": 9, "y": 0, "w": 15, "h": 13 },
+      "datasource": { "type": "tempo", "uid": "${tempo}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "tempo", "uid": "${tempo}" },
+          "queryType": "traceql",
+          "query": "{nestedSetParent<0 && resource.service.name=\"Kritikos.OTEL.WebSample\"} >> {resource.service.name=\"Kritikos.OTEL.WeatherWorker\" && name=\"ProcessForecast\"}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "traceID" },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Follow this request",
+                    "url": "/d/otel-sample-trace?${prometheus:queryparam}&${loki:queryparam}&${tempo:queryparam}&${pyroscope:queryparam}&var-trace_id=${__value.raw}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": { "showHeader": true }
+    },
+    {
+      "id": 3,
+      "type": "traces",
+      "title": "The request across four services",
+      "description": "Spans grouped by service. Open a span for its attributes, events and links to its logs and profile.",
+      "gridPos": { "x": 0, "y": 13, "w": 24, "h": 16 },
+      "datasource": { "type": "tempo", "uid": "${tempo}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "tempo", "uid": "${tempo}" },
+          "queryType": "traceId",
+          "query": "$trace_id"
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 4,
+      "type": "logs",
+      "title": "Every log line written while serving it",
+      "description": "Loki keeps each record's trace_id as structured metadata, so one filter finds the lines of all four services, and line_format prefixes each line with the service that wrote it. Tempo can drop leading zeros from trace IDs, hence the 0* prefix.",
+      "gridPos": { "x": 0, "y": 29, "w": 24, "h": 12 },
+      "datasource": { "type": "loki", "uid": "${loki}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "expr": "{service_name=~`Kritikos\\.OTEL\\.(WebSample|WeatherEnrichment|WeatherLookup|WeatherWorker)`} | trace_id=~\"0*$trace_id\" | trace_id!=\"\" | line_format \"{{.service_name}}: {{__line__}}\"",
+          "queryType": "range"
+        }
+      ],
+      "options": { "showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Ascending", "dedupStrategy": "none", "prettifyLogMessage": false, "showCommonLabels": false, "showLabels": false, "showLogAttributes": false }
+    }
+  ]
+}

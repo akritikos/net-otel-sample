@@ -1,0 +1,251 @@
+{
+  "title": "OTel Sample 1: Start here",
+  "uid": "otel-sample-start",
+  "description": "Overview of the four weather services: service map, golden signals and recent problems, with links into every other view.",
+  "tags": ["otel-sample", "opentelemetry"],
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "time": { "from": "now-30m", "to": "now" },
+  "timezone": "browser",
+  "links": [
+    {
+      "title": "OTel sample dashboards",
+      "type": "dashboards",
+      "tags": ["otel-sample"],
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true
+    },
+    {
+      "title": "Traces Drilldown",
+      "type": "link",
+      "icon": "external link",
+      "tooltip": "Explore the sample's requests without writing TraceQL",
+      "url": "/a/grafana-exploretraces-app/explore?var-ds=${tempo}&var-filters=resource.service.name%7C%3D~%7CKritikos.OTEL..%2B&var-primarySignal=nestedSetParent%3C0&var-metric=rate&var-groupBy=resource.service.name&actionView=breakdown",
+      "keepTime": true
+    },
+    {
+      "title": "Logs Drilldown",
+      "type": "link",
+      "icon": "external link",
+      "tooltip": "Browse log volume and patterns per service without writing LogQL",
+      "url": "/a/grafana-lokiexplore-app/explore?var-ds=${loki}&var-primary_label=service_name%7C%3D~%7CKritikos.OTEL..%2B",
+      "keepTime": true
+    },
+    {
+      "title": "Metrics Drilldown",
+      "type": "link",
+      "icon": "external link",
+      "tooltip": "Browse every metric the services export without writing PromQL",
+      "url": "/a/grafana-metricsdrilldown-app/drilldown?var-ds=${prometheus}&var-filters=job%7C%3D~%7C.%2AKritikos.OTEL..%2B",
+      "keepTime": true
+    },
+    {
+      "title": "Profiles Drilldown",
+      "type": "link",
+      "icon": "external link",
+      "tooltip": "Compare CPU, allocation and lock profiles across services",
+      "url": "/a/grafana-pyroscope-app/explore?explorationType=all&var-dataSource=${pyroscope}&searchText=Kritikos.OTEL",
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      { "name": "prometheus", "label": "Metrics", "type": "datasource", "query": "prometheus", "refresh": 1, "regex": "", "current": {} },
+      { "name": "loki", "label": "Logs", "type": "datasource", "query": "loki", "refresh": 1, "regex": "", "current": {} },
+      { "name": "tempo", "label": "Traces", "type": "datasource", "query": "tempo", "refresh": 1, "regex": "", "current": {} },
+      { "name": "pyroscope", "label": "Profiles", "type": "datasource", "query": "grafana-pyroscope-datasource", "refresh": 1, "regex": "", "current": {} },
+      {
+        "name": "services",
+        "label": "Services",
+        "description": "The sample's services, matched by OpenTelemetry service.name. Panels never filter on service.namespace, which collectors may rewrite; metrics match the name at the end of job, with or without a namespace prefix.",
+        "type": "custom",
+        "query": "Kritikos.OTEL.WebSample,Kritikos.OTEL.WeatherEnrichment,Kritikos.OTEL.WeatherLookup,Kritikos.OTEL.WeatherWorker",
+        "multi": true,
+        "includeAll": true,
+        "current": { "text": ["All"], "value": ["$__all"] }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Start here",
+      "gridPos": { "x": 0, "y": 0, "w": 10, "h": 14 },
+      "options": {
+        "mode": "markdown",
+        "content": "#### What is running\n\nFour .NET services answer each forecast request, and every one of them reports traces, metrics, logs and CPU profiles:\n\n1. **WebSample** serves the traffic generator; its `/weatherforecast/{city}` and `/chain` requests call **WeatherEnrichment**.\n1. **WeatherEnrichment** asks **WeatherLookup** for an observation, adds advice and queues a notification on **WeatherWorker**.\n1. **WeatherWorker** answers `202` at once; a background consumer finishes the job later, in the same trace.\n\n#### How to explore\n\n- **Services**, at the top: every panel matches the sample's services by `service.name`, so other services in the same backend never appear. Select fewer to focus on them.\n- **Service map**: built from trace data. Select a node to see its rates and open its traces. The `user` node is the uninstrumented traffic generator.\n- **Services at a glance**: select a service name to open its own dashboard.\n- **p95 latency**: the dots are exemplars. Hover one and open its trace to jump from a metric to the request behind it.\n- **Warnings and errors**: expand a line and follow `trace_id` to see the whole request.\n- **OTel Sample 3: Follow a request**, in the links above, walks one trace through all four services, with its logs and profiles.\n\nThe links at the top also open the Drilldown apps, which explore the same data without writing queries."
+      }
+    },
+    {
+      "id": 2,
+      "type": "nodeGraph",
+      "title": "Service map",
+      "description": "Tempo's metrics generator pairs client and server spans into traces_service_graph_* metrics. WeatherWorker's in-process queue adds an edge from the worker to itself, which the node graph cannot draw, so the query leaves out connection_type messaging_system; OTel Sample 3 shows that hop instead.",
+      "gridPos": { "x": 10, "y": 0, "w": 14, "h": 14 },
+      "datasource": { "type": "tempo", "uid": "${tempo}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "tempo", "uid": "${tempo}" },
+          "queryType": "serviceMap",
+          "serviceMapQuery": "{server=~`${services:regex}`, connection_type!=\"messaging_system\"}"
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Services at a glance",
+      "description": "Current request rate, share of 5xx responses and p95 latency from the OpenTelemetry http.server.request.duration histogram. Select a service to open its dashboard.",
+      "gridPos": { "x": 0, "y": 14, "w": 24, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum by (service) (label_replace(rate(http_server_request_duration_seconds_count{job=~`(.+/)?${services:regex}`}[$__rate_interval]), \"service\", \"$1\", \"job\", \"(?:.+/)?(.+)\"))",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "(sum by (service) (label_replace(rate(http_server_request_duration_seconds_count{job=~`(.+/)?${services:regex}`, http_response_status_code=~\"5..\"}[$__rate_interval]), \"service\", \"$1\", \"job\", \"(?:.+/)?(.+)\")) or 0 * sum by (service) (label_replace(rate(http_server_request_duration_seconds_count{job=~`(.+/)?${services:regex}`}[$__rate_interval]), \"service\", \"$1\", \"job\", \"(?:.+/)?(.+)\"))) / sum by (service) (label_replace(rate(http_server_request_duration_seconds_count{job=~`(.+/)?${services:regex}`}[$__rate_interval]), \"service\", \"$1\", \"job\", \"(?:.+/)?(.+)\"))",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "histogram_quantile(0.95, sum by (service, le) (label_replace(rate(http_server_request_duration_seconds_bucket{job=~`(.+/)?${services:regex}`}[$__rate_interval]), \"service\", \"$1\", \"job\", \"(?:.+/)?(.+)\")))",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        { "id": "merge", "options": {} },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true },
+            "renameByName": { "service": "Service", "Value #A": "Requests/s", "Value #B": "Server errors", "Value #C": "p95 latency" }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Service" },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open ${__value.raw}",
+                    "url": "/d/otel-sample-service?${prometheus:queryparam}&${loki:queryparam}&${tempo:queryparam}&${pyroscope:queryparam}&var-service=${__value.raw}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          { "matcher": { "id": "byName", "options": "Requests/s" }, "properties": [{ "id": "unit", "value": "reqps" }, { "id": "decimals", "value": 2 }] },
+          {
+            "matcher": { "id": "byName", "options": "Server errors" },
+            "properties": [
+              { "id": "unit", "value": "percentunit" },
+              { "id": "decimals", "value": 1 },
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              { "id": "thresholds", "value": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 0.01 }, { "color": "red", "value": 0.05 }] } }
+            ]
+          },
+          { "matcher": { "id": "byName", "options": "p95 latency" }, "properties": [{ "id": "unit", "value": "s" }, { "id": "decimals", "value": 3 }] }
+        ]
+      },
+      "options": { "showHeader": true, "sortBy": [{ "displayName": "Service", "desc": false }] }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Requests per second",
+      "description": "Rate of the http.server.request.duration histogram count, per service.",
+      "gridPos": { "x": 0, "y": 20, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum by (service) (label_replace(rate(http_server_request_duration_seconds_count{job=~`(.+/)?${services:regex}`}[$__rate_interval]), \"service\", \"$1\", \"job\", \"(?:.+/)?(.+)\"))",
+          "legendFormat": "{{service}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Server errors per second (5xx)",
+      "description": "WebSample's /error endpoint fails on purpose about a third of the time; downstream failures surface here as 502 or 504.",
+      "gridPos": { "x": 8, "y": 20, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum by (service, http_response_status_code) (label_replace(rate(http_server_request_duration_seconds_count{job=~`(.+/)?${services:regex}`, http_response_status_code=~\"5..\"}[$__rate_interval]), \"service\", \"$1\", \"job\", \"(?:.+/)?(.+)\"))",
+          "legendFormat": "{{service}} {{http_response_status_code}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "color": { "mode": "palette-classic" }, "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "p95 latency (dots are exemplars)",
+      "description": "Each dot is an exemplar: a sampled request recorded with its trace ID. Hover a dot and open the trace to see exactly what that request did.",
+      "gridPos": { "x": 16, "y": 20, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "histogram_quantile(0.95, sum by (service, le) (label_replace(rate(http_server_request_duration_seconds_bucket{job=~`(.+/)?${services:regex}`}[$__rate_interval]), \"service\", \"$1\", \"job\", \"(?:.+/)?(.+)\")))",
+          "legendFormat": "{{service}}",
+          "range": true,
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "custom": { "fillOpacity": 0 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "Warnings and errors",
+      "description": "OpenTelemetry log records keep their severity, trace_id and span_id as Loki structured metadata; line_format prefixes each line with the service that wrote it. Expand a line and follow trace_id.",
+      "gridPos": { "x": 0, "y": 28, "w": 24, "h": 10 },
+      "datasource": { "type": "loki", "uid": "${loki}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "expr": "{service_name=~`${services:regex}`} | severity_text=~\"Warning|Error|Critical\" | line_format \"{{.service_name}}: {{__line__}}\"",
+          "queryType": "range"
+        }
+      ],
+      "options": { "showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Descending", "dedupStrategy": "none", "prettifyLogMessage": false, "showCommonLabels": false, "showLabels": false, "showLogAttributes": false }
+    }
+  ]
+}

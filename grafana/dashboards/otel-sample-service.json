@@ -1,0 +1,404 @@
+{
+  "title": "OTel Sample 2: Service",
+  "uid": "otel-sample-service",
+  "description": "One service from symptoms to causes: RED metrics with exemplars, its calls, traces, logs, CPU and allocation profiles and .NET runtime metrics.",
+  "tags": ["otel-sample", "opentelemetry"],
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "time": { "from": "now-30m", "to": "now" },
+  "timezone": "browser",
+  "links": [
+    {
+      "title": "OTel sample dashboards",
+      "type": "dashboards",
+      "tags": ["otel-sample"],
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true
+    },
+    {
+      "title": "Traces Drilldown",
+      "type": "link",
+      "icon": "external link",
+      "tooltip": "Break this service's spans down by any attribute",
+      "url": "/a/grafana-exploretraces-app/explore?var-ds=${tempo}&var-filters=resource.service.name%7C%3D%7C${service:percentencode}&var-primarySignal=nestedSetParent%3C0&var-metric=rate&actionView=breakdown",
+      "keepTime": true
+    },
+    {
+      "title": "Logs Drilldown",
+      "type": "link",
+      "icon": "external link",
+      "tooltip": "Log patterns, levels and fields for this service",
+      "url": "/a/grafana-lokiexplore-app/explore/service/${service:percentencode}/logs?var-ds=${loki}&var-filters=service_name%7C%3D%7C${service:percentencode}",
+      "keepTime": true
+    },
+    {
+      "title": "Metrics Drilldown",
+      "type": "link",
+      "icon": "external link",
+      "tooltip": "Every metric this service exports",
+      "url": "/a/grafana-metricsdrilldown-app/drilldown?var-ds=${prometheus}&var-filters=job%7C%3D~%7C.%2A${service:percentencode}",
+      "keepTime": true
+    },
+    {
+      "title": "Profiles Drilldown",
+      "type": "link",
+      "icon": "external link",
+      "tooltip": "This service's flame graphs, including the span heatmap",
+      "url": "/a/grafana-pyroscope-app/explore?explorationType=flame-graph&var-dataSource=${pyroscope}&var-serviceName=${service:percentencode}&var-profileMetricId=process_cpu:cpu:nanoseconds:cpu:nanoseconds",
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      { "name": "prometheus", "label": "Metrics", "type": "datasource", "query": "prometheus", "refresh": 1, "regex": "", "current": {} },
+      { "name": "loki", "label": "Logs", "type": "datasource", "query": "loki", "refresh": 1, "regex": "", "current": {} },
+      { "name": "tempo", "label": "Traces", "type": "datasource", "query": "tempo", "refresh": 1, "regex": "", "current": {} },
+      { "name": "pyroscope", "label": "Profiles", "type": "datasource", "query": "grafana-pyroscope-datasource", "refresh": 1, "regex": "", "current": {} },
+      {
+        "name": "service",
+        "label": "Service",
+        "description": "The OpenTelemetry service.name. Traces, logs and profiles match it exactly; metrics match it at the end of job, which carries a service.namespace prefix when one is set.",
+        "type": "custom",
+        "query": "Kritikos.OTEL.WebSample,Kritikos.OTEL.WeatherEnrichment,Kritikos.OTEL.WeatherLookup,Kritikos.OTEL.WeatherWorker",
+        "current": { "text": "Kritikos.OTEL.WebSample", "value": "Kritikos.OTEL.WebSample" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 3 },
+      "options": {
+        "mode": "markdown",
+        "content": "Each row answers the next question about **${service}**: is it healthy (RED metrics), is something it calls slow, which requests went wrong (traces), what did it say (logs), and where did the time and memory go (profiles and runtime). Hover a panel's **(i)** for what it measures, and use the links above to continue in a Drilldown app."
+      }
+    },
+    { "id": 100, "type": "row", "title": "Requests: rate, errors, duration (RED)", "collapsed": false, "gridPos": { "x": 0, "y": 3, "w": 24, "h": 1 }, "panels": [] },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Requests per second by route",
+      "description": "http.server.request.duration count per route template. Routes are templates such as /weatherforecast/{city}, so they stay low-cardinality.",
+      "gridPos": { "x": 0, "y": 4, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{job=~`(.+/)?${service:regex}`}[$__rate_interval]))",
+          "legendFormat": "{{http_request_method}} {{http_route}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Errors by route and status",
+      "description": "4xx and 5xx responses. A downstream failure shows here as 502 or 504, with the cause in the Failed requests table and the error logs below.",
+      "gridPos": { "x": 8, "y": 4, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum by (http_response_status_code, http_route) (rate(http_server_request_duration_seconds_count{job=~`(.+/)?${service:regex}`, http_response_status_code=~\"[45]..\"}[$__rate_interval]))",
+          "legendFormat": "{{http_response_status_code}} {{http_route}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "noValue": "No 4xx or 5xx responses", "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Latency percentiles (dots are exemplars)",
+      "description": "Percentiles from the http.server.request.duration histogram. Each dot is an exemplar: a real request with its trace ID. Hover one and open the trace.",
+      "gridPos": { "x": 16, "y": 4, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~`(.+/)?${service:regex}`}[$__rate_interval])))",
+          "legendFormat": "p50",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~`(.+/)?${service:regex}`}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "range": true,
+          "exemplar": true
+        },
+        {
+          "refId": "C",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~`(.+/)?${service:regex}`}[$__rate_interval])))",
+          "legendFormat": "p99",
+          "range": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "custom": { "fillOpacity": 0 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    { "id": 101, "type": "row", "title": "Calls to other services", "collapsed": false, "gridPos": { "x": 0, "y": 12, "w": 24, "h": 1 }, "panels": [] },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Outgoing requests per second",
+      "description": "http.client.request.duration from .NET's HttpClient metrics, by target host. Port 4317 is left out: there the OTLP exporter sends this very telemetry, which HttpClient metrics count although traces suppress it. Only WebSample and WeatherEnrichment call other services.",
+      "gridPos": { "x": 0, "y": 13, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum by (server_address, http_response_status_code) (rate(http_client_request_duration_seconds_count{job=~`(.+/)?${service:regex}`, server_port!=\"4317\"}[$__rate_interval]))",
+          "legendFormat": "{{server_address}} {{http_response_status_code}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "noValue": "No calls to other services", "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Outgoing p95 latency (dots are exemplars)",
+      "description": "How long this service waits on each dependency. Compare it with the dependency's own latency on its dashboard to tell network and queueing time from work.",
+      "gridPos": { "x": 12, "y": 13, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "histogram_quantile(0.95, sum by (server_address, le) (rate(http_client_request_duration_seconds_bucket{job=~`(.+/)?${service:regex}`, server_port!=\"4317\"}[$__rate_interval])))",
+          "legendFormat": "{{server_address}}",
+          "range": true,
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "noValue": "No calls to other services", "custom": { "fillOpacity": 0 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    { "id": 102, "type": "row", "title": "Traces", "collapsed": false, "gridPos": { "x": 0, "y": 20, "w": 24, "h": 1 }, "panels": [] },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Recent requests",
+      "description": "Up to 20 traces with a server span of this service. Service and Name show where each trace started: expand a row for this service's own spans, or select a trace ID to open the whole trace.",
+      "gridPos": { "x": 0, "y": 21, "w": 12, "h": 9 },
+      "datasource": { "type": "tempo", "uid": "${tempo}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "tempo", "uid": "${tempo}" },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"$service\" && kind=server}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "options": { "showHeader": true }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Failed requests",
+      "description": "Up to 20 traces with a failed server span of this service. For WebSample these include the deliberate /error failures; elsewhere they point at a real problem.",
+      "gridPos": { "x": 12, "y": 21, "w": 12, "h": 9 },
+      "datasource": { "type": "tempo", "uid": "${tempo}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "tempo", "uid": "${tempo}" },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"$service\" && kind=server && status=error}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": { "defaults": { "noValue": "No failed requests" }, "overrides": [] },
+      "options": { "showHeader": true }
+    },
+    { "id": 103, "type": "row", "title": "Logs", "collapsed": false, "gridPos": { "x": 0, "y": 30, "w": 24, "h": 1 }, "panels": [] },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Log volume by level",
+      "description": "Loki derives detected_level from each record's OpenTelemetry severity.",
+      "gridPos": { "x": 0, "y": 31, "w": 24, "h": 5 },
+      "datasource": { "type": "loki", "uid": "${loki}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "expr": "sum by (detected_level) (count_over_time({service_name=\"$service\"} [$__auto]))",
+          "legendFormat": "{{detected_level}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "drawStyle": "bars", "fillOpacity": 60, "stacking": { "mode": "normal" } } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "error" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }] },
+          { "matcher": { "id": "byName", "options": "warn" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }] },
+          { "matcher": { "id": "byName", "options": "info" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }] }
+        ]
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "right", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 10,
+      "type": "logs",
+      "title": "Logs",
+      "description": "Every record carries trace_id and span_id as structured metadata. Expand a line and follow the trace link to see the request it belongs to.",
+      "gridPos": { "x": 0, "y": 36, "w": 24, "h": 10 },
+      "datasource": { "type": "loki", "uid": "${loki}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "expr": "{service_name=\"$service\"}",
+          "queryType": "range"
+        }
+      ],
+      "options": { "showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Descending", "dedupStrategy": "none", "prettifyLogMessage": false, "showCommonLabels": false, "showLabels": false, "showLogAttributes": false }
+    },
+    { "id": 104, "type": "row", "title": "Profiles", "collapsed": false, "gridPos": { "x": 0, "y": 46, "w": 24, "h": 1 }, "panels": [] },
+    {
+      "id": 11,
+      "type": "flamegraph",
+      "title": "CPU time",
+      "description": "Continuous CPU profile from the Pyroscope .NET profiler, merged over the time range. Wider frames used more CPU; search for Kritikos to find the sample's own code.",
+      "gridPos": { "x": 0, "y": 47, "w": 12, "h": 12 },
+      "datasource": { "type": "grafana-pyroscope-datasource", "uid": "${pyroscope}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "grafana-pyroscope-datasource", "uid": "${pyroscope}" },
+          "queryType": "profile",
+          "profileTypeId": "process_cpu:cpu:nanoseconds:cpu:nanoseconds",
+          "labelSelector": "{service_name=\"$service\"}",
+          "groupBy": []
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 12,
+      "type": "flamegraph",
+      "title": "Allocated bytes",
+      "description": "Where managed allocations come from. Allocation pressure drives the garbage collections shown in the runtime row.",
+      "gridPos": { "x": 12, "y": 47, "w": 12, "h": 12 },
+      "datasource": { "type": "grafana-pyroscope-datasource", "uid": "${pyroscope}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "grafana-pyroscope-datasource", "uid": "${pyroscope}" },
+          "queryType": "profile",
+          "profileTypeId": "memory:alloc_size:bytes:space:bytes",
+          "labelSelector": "{service_name=\"$service\"}",
+          "groupBy": []
+        }
+      ],
+      "options": {}
+    },
+    { "id": 105, "type": "row", "title": "Runtime (.NET)", "collapsed": false, "gridPos": { "x": 0, "y": 59, "w": 24, "h": 1 }, "panels": [] },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "CPU usage",
+      "description": "dotnet.process.cpu.time as a share of one core.",
+      "gridPos": { "x": 0, "y": 60, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum(rate(dotnet_process_cpu_time_seconds_total{job=~`(.+/)?${service:regex}`}[$__rate_interval]))",
+          "legendFormat": "CPU",
+          "range": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Working set",
+      "description": "dotnet.process.memory.working_set: physical memory in use by the process.",
+      "gridPos": { "x": 6, "y": 60, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum(dotnet_process_memory_working_set_bytes{job=~`(.+/)?${service:regex}`})",
+          "legendFormat": "Working set",
+          "range": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes", "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Garbage collections per second",
+      "description": "dotnet.gc.collections by generation. Frequent gen2 collections usually mean long-lived allocations; compare with the allocation profile.",
+      "gridPos": { "x": 12, "y": 60, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum by (gc_heap_generation) (rate(dotnet_gc_collections_total{job=~`(.+/)?${service:regex}`}[$__rate_interval]))",
+          "legendFormat": "{{gc_heap_generation}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Thread pool",
+      "description": "dotnet.thread_pool threads and queued work items. A growing queue with flat threads means work waits for a thread, which shows up as latency.",
+      "gridPos": { "x": 18, "y": 60, "w": 6, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum(dotnet_thread_pool_thread_count{job=~`(.+/)?${service:regex}`})",
+          "legendFormat": "Threads",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "expr": "sum(dotnet_thread_pool_queue_length{job=~`(.+/)?${service:regex}`})",
+          "legendFormat": "Queued work items",
+          "range": true
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    }
+  ]
+}
