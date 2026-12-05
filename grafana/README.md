@@ -120,7 +120,7 @@ Four paths from one signal to another, all without writing a query:
 
 > [!NOTE]
 > - The four service names are written into the dashboards: the **Services** and **Service** variables, and the queries and Traces Drilldown link of *Follow a request*. Add a new service's name there too. Two copies of the sample that report to one backend show as one.
-> - A [span profile][span-profiles] holds only the CPU samples taken while its span ran. These spans mostly wait on HTTP calls, so their profiles are usually empty: during validation, 2 of 80 spans had any samples. The service dashboard's CPU flame graph aggregates the same profiler over time.
+> - A [span profile][span-profiles] holds only the CPU samples taken while its span ran, so spans that wait on other services hold few. `ComputeForecast`, `ScoreAdvice` and `ProcessForecast` run simulated CPU-bound work: during validation, each of the 20 spans checked per name had samples. The service dashboard's CPU flame graph aggregates the same profiler over time.
 > - .NET's HttpClient metrics also count the OTLP exporter's own calls, although its traces suppress them. The service dashboard leaves out port 4317 so that only calls between services remain.
 > - The worker's in-process queue adds a service graph edge from WeatherWorker to itself, which Grafana's node graph cannot draw. The service map leaves out `connection_type="messaging_system"`; *Follow a request* shows that hop.
 > - Tempo search can drop leading zeros from trace IDs, while Loki keeps all 32 characters, so the log query in *Follow a request* matches `0*` before the selected ID.

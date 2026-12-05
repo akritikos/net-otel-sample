@@ -19,7 +19,7 @@ Alternatively, `docker compose up --build` runs the four services and the existi
 
 Under Compose, every .NET service also loads the [Pyroscope .NET profiler][pyroscope-dotnet], which the one-shot `pyroscope-dotnet` service downloads and checks. Each service sends CPU, exception, allocation and lock-contention profiles to `http://host.docker.internal:4040` with its OpenTelemetry `service.name`, such as `Kritikos.OTEL.WeatherLookup`, as the Pyroscope application name, so profiles and traces share a service identity. Compose sets these values in its `x-otel-pyroscope` anchor.
 
-Server and consumer spans carry a `pyroscope.profile.id` attribute, so Grafana can open the CPU profile of a span. The [Grafana dashboards](../../grafana/README.md) walk through this and the other correlations between traces, metrics, logs and profiles; they select the four services by `service.name`.
+Server and consumer spans carry a `pyroscope.profile.id` attribute, so Grafana can open the CPU profile of a span. Most spans wait on other services, so their profiles hold few samples. `ComputeForecast` in the lookup, `ScoreAdvice` in the enrichment and `ProcessForecast` in the worker run deliberately CPU-bound simulations of about 50, 20 and 15 ms, so their profiles show the sample's own code. The [Grafana dashboards](../../grafana/README.md) walk through this and the other correlations between traces, metrics, logs and profiles; they select the four services by `service.name`.
 
 ## Capabilities
 
@@ -54,7 +54,7 @@ Invoke-RestMethod http://localhost:5180/weatherforecast/London
 Invoke-RestMethod http://localhost:5180/chain
 ```
 
-In your tracing backend, find `Kritikos.OTEL.WebSample` and inspect a city request. Expect HTTP client/server pairs across the four services, with `GetCityWeather` (or `ChainRequest`), `EnrichForecast`, `LookupWeather`, `QueueForecast`, and `ProcessForecast` sharing one trace ID. The consumer's parent is `QueueForecast`, not an unrelated background root; processing can finish after the HTTP response. Worker notification logs carry the consumer's trace and span identifiers.
+In your tracing backend, find `Kritikos.OTEL.WebSample` and inspect a city request. Expect HTTP client/server pairs across the four services, with `GetCityWeather` (or `ChainRequest`), `EnrichForecast`, `ScoreAdvice`, `LookupWeather`, `ComputeForecast`, `QueueForecast`, and `ProcessForecast` sharing one trace ID. The consumer's parent is `QueueForecast`, not an unrelated background root; processing can finish after the HTTP response. Worker notification logs carry the consumer's trace and span identifiers.
 
 Service graph generation is backend-specific: enable its span-derived service graph capability if required. Registering multiple resources alone does not configure a backend's graph processor. For Grafana with Tempo, the [dashboards README](../../grafana/README.md) lists the settings.
 
