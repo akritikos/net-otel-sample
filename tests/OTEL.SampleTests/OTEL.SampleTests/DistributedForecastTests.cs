@@ -84,8 +84,10 @@ public class DistributedForecastTests
     foreach (var server in servers)
     {
       await Assert.That(clients.Any(span => span.SpanId == server.ParentSpanId)).IsTrue();
+      await Assert.That(server.GetTagItem("pyroscope.profile.id")).IsEqualTo(server.SpanId.ToString());
     }
 
+    await Assert.That(consumer.GetTagItem("pyroscope.profile.id")).IsEqualTo(consumer.SpanId.ToString());
     await Assert.That(consumer.TraceId).IsEqualTo(root.TraceId);
     await Assert.That(consumer.ParentSpanId).IsEqualTo(producer.SpanId);
     await Assert.That(enriched.ParentSpanId).IsEqualTo(

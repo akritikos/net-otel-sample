@@ -13,11 +13,19 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
+using Pyroscope.OpenTelemetry;
+
 /// <summary>Shared hosting and telemetry configuration for the weather demonstration.</summary>
 public static class WeatherSampleHosting
 {
   /// <summary>Registers telemetry using the host assembly's identity.</summary>
   /// <param name="builder">The host builder.</param>
+  /// <remarks>
+  /// Pyroscope's span processor adds <c>pyroscope.profile.id</c> to spans without a parent in this process, such as
+  /// server and consumer spans, and to the direct children of spans that continue another service's trace. With the
+  /// Pyroscope profiler attached, the CPU samples taken during those spans carry that ID, so Grafana can open a span's
+  /// profile; without it, the tag matches no profile.
+  /// </remarks>
   public static void AddWeatherSample(this IHostApplicationBuilder builder)
   {
     ArgumentNullException.ThrowIfNull(builder);
@@ -49,7 +57,8 @@ public static class WeatherSampleHosting
             }
           };
         })
-        .AddHttpClientInstrumentation())
+        .AddHttpClientInstrumentation()
+        .AddProcessor(new PyroscopeSpanProcessor()))
       .WithMetrics(metrics => metrics
         .SetExemplarFilter(ExemplarFilterType.TraceBased)
         .AddAspNetCoreInstrumentation()

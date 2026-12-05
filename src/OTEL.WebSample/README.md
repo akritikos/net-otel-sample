@@ -19,6 +19,8 @@ Alternatively, `docker compose up --build` runs the four services and the existi
 
 Under Compose, every .NET service also loads the [Pyroscope .NET profiler][pyroscope-dotnet], which the one-shot `pyroscope-dotnet` service downloads and checks. Each service sends CPU, exception, allocation and lock-contention profiles to `http://host.docker.internal:4040` with its OpenTelemetry `service.name`, such as `Kritikos.OTEL.WeatherLookup`, as the Pyroscope application name, so profiles and traces share a service identity. Compose sets these values in its `x-otel-pyroscope` anchor.
 
+Server and consumer spans carry a `pyroscope.profile.id` attribute, so Grafana can open the CPU profile of a span.
+
 ## Capabilities
 
 ```mermaid
