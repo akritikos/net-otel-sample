@@ -33,6 +33,7 @@ The panels query Prometheus or Mimir, Loki, Tempo and Pyroscope directly; the ju
 - **Exemplars**: Prometheus stores them only with `--enable-feature=exemplar-storage`, and Mimir only when [`max_global_exemplars_per_user`][mimir-exemplars] is above zero.
 - **Log labels**: Loki's default [OTLP mapping][loki-otlp] provides `service_name` as a label and `trace_id`, `span_id` and `severity_text` as structured metadata.
 - **Drilldown apps**: Grafana 13.2 and later include them; [install them as plugins][traces-drilldown-access] on earlier versions.
+- **Tempo version**: 2.8 or later, for the [`most_recent` query hint][tempo-most-recent] that keeps the trace tables on the newest traces. Without the hint, Tempo returns the first 20 matches it finds, and the same search keeps returning the same, increasingly old traces.
 
 > [!IMPORTANT]
 > The .NET SDK exports metrics every 60 seconds, so set the Prometheus data source's **Scrape interval** to `60s`. With the default of 15 seconds, `$__rate_interval` can cover a single sample and rate panels show gaps.
@@ -134,6 +135,7 @@ Four paths from one signal to another, all without writing a query:
 [span-profiles]: https://grafana.com/docs/pyroscope/latest/configure-client/trace-span-profiles/dotnet-span-profiles/
 [tempo-datasource]: https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/
 [tempo-metrics-generator]: https://grafana.com/docs/tempo/latest/metrics-from-traces/metrics-generator/
+[tempo-most-recent]: https://grafana.com/docs/tempo/latest/traceql/construct-traceql-queries/#retrieve-most-recent-results-experimental
 [tempo-service-graphs]: https://grafana.com/docs/tempo/latest/metrics-from-traces/service_graphs/
 [traceql-metrics]: https://grafana.com/docs/tempo/latest/metrics-from-traces/metrics-queries/configure-traceql-metrics/
 [traces-drilldown-access]: https://grafana.com/docs/grafana/latest/visualizations/simplified-exploration/traces/access/

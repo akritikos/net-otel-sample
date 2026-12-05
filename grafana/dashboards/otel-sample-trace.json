@@ -58,7 +58,7 @@
       "id": 2,
       "type": "table",
       "title": "Requests that reached the worker",
-      "description": "TraceQL: {nestedSetParent<0 && resource.service.name=\"Kritikos.OTEL.WebSample\"} >> {resource.service.name=\"Kritikos.OTEL.WeatherWorker\" && name=\"ProcessForecast\"} keeps traces whose WebSample root span has a ProcessForecast descendant in WeatherWorker.",
+      "description": "The 20 most recent traces whose WebSample root span has a ProcessForecast descendant in WeatherWorker. TraceQL: {nestedSetParent<0 && resource.service.name=\"Kritikos.OTEL.WebSample\"} >> {resource.service.name=\"Kritikos.OTEL.WeatherWorker\" && name=\"ProcessForecast\"} with (most_recent=true). Without the most_recent hint, Tempo returns the first 20 matches it finds, which can be older ones.",
       "gridPos": { "x": 9, "y": 0, "w": 15, "h": 13 },
       "datasource": { "type": "tempo", "uid": "${tempo}" },
       "targets": [
@@ -66,7 +66,7 @@
           "refId": "A",
           "datasource": { "type": "tempo", "uid": "${tempo}" },
           "queryType": "traceql",
-          "query": "{nestedSetParent<0 && resource.service.name=\"Kritikos.OTEL.WebSample\"} >> {resource.service.name=\"Kritikos.OTEL.WeatherWorker\" && name=\"ProcessForecast\"}",
+          "query": "{nestedSetParent<0 && resource.service.name=\"Kritikos.OTEL.WebSample\"} >> {resource.service.name=\"Kritikos.OTEL.WeatherWorker\" && name=\"ProcessForecast\"} with (most_recent=true)",
           "limit": 20,
           "tableType": "traces"
         }

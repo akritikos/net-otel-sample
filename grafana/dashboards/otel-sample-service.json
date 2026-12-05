@@ -197,7 +197,7 @@
       "id": 7,
       "type": "table",
       "title": "Recent requests",
-      "description": "Up to 20 traces with a server span of this service. Service and Name show where each trace started: expand a row for this service's own spans, or select a trace ID to open the whole trace.",
+      "description": "The 20 most recent traces with a server span of this service; the most_recent query hint makes Tempo return the newest matches rather than the first it finds. Service and Name show where each trace started: expand a row for this service's own spans, or select a trace ID to open the whole trace.",
       "gridPos": { "x": 0, "y": 21, "w": 12, "h": 9 },
       "datasource": { "type": "tempo", "uid": "${tempo}" },
       "targets": [
@@ -205,7 +205,7 @@
           "refId": "A",
           "datasource": { "type": "tempo", "uid": "${tempo}" },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"$service\" && kind=server}",
+          "query": "{resource.service.name=\"$service\" && kind=server} with (most_recent=true)",
           "limit": 20,
           "tableType": "traces"
         }
@@ -217,7 +217,7 @@
       "id": 8,
       "type": "table",
       "title": "Failed requests",
-      "description": "Up to 20 traces with a failed server span of this service. For WebSample these include the deliberate /error failures; elsewhere they point at a real problem.",
+      "description": "The 20 most recent traces with a failed server span of this service. For WebSample these include the deliberate /error failures; elsewhere they point at a real problem.",
       "gridPos": { "x": 12, "y": 21, "w": 12, "h": 9 },
       "datasource": { "type": "tempo", "uid": "${tempo}" },
       "targets": [
@@ -225,7 +225,7 @@
           "refId": "A",
           "datasource": { "type": "tempo", "uid": "${tempo}" },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"$service\" && kind=server && status=error}",
+          "query": "{resource.service.name=\"$service\" && kind=server && status=error} with (most_recent=true)",
           "limit": 20,
           "tableType": "traces"
         }
